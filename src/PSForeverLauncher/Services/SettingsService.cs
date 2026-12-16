@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using PSForeverLauncher.Helpers;
 using PSForeverLauncher.Models;
 
@@ -16,7 +17,10 @@ public sealed class SettingsService : ISettingsService
     internal static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        // WindowLeft/WindowTop default to NaN ("not placed yet"); without this, Serialize
+        // throws and SaveAsync silently never saves.
+        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals
     };
 
     public LauncherSettings Settings { get; private set; } = new();

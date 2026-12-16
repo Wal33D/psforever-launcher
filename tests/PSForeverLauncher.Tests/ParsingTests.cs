@@ -86,6 +86,7 @@ public sealed class ParsingTests : IDisposable
         Assert.Equal("play.psforever.net", back.Servers[0].Host);
         Assert.Equal(51000, back.Servers[0].LoginPort);
         Assert.Equal("psforever", back.Servers[0].Id);
+        Assert.True(double.IsNaN(back.WindowLeft));
     }
 
     [Fact]
