@@ -14,10 +14,10 @@ public static class IniFileParser
         foreach (var rawLine in File.ReadLines(filePath))
         {
             var line = rawLine.Trim();
-            if (string.IsNullOrEmpty(line) || line.StartsWith(';') || line.StartsWith('#'))
+            if (string.IsNullOrEmpty(line) || line[0] == ';' || line[0] == '#')
                 continue;
 
-            if (line.StartsWith('[') && line.EndsWith(']'))
+            if (line[0] == '[' && line[line.Length - 1] == ']')
             {
                 currentSection = line[1..^1].Trim();
                 if (!result.ContainsKey(currentSection))

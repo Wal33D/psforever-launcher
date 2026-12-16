@@ -1,0 +1,71 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore PSForeverLauncher.sln
+
+      - name: Build (net8.0-windows and net48)
+        run: dotnet build PSForeverLauncher.sln -c Release --no-restore
+
+      - name: Test (net8.0-windows and net48)
+        run: dotnet test PSForeverLauncher.sln -c Release --no-build --logger "console;verbosity=normal"
+
+      - name: Publish net8 (self-contained single exe, Windows 10+)
+        run: >
+          dotnet publish src/PSForeverLauncher/PSForeverLauncher.csproj -c Release -f net8.0-windows
+          -r win-x64 --self-contained true -p:PublishSingleFile=true -o out/net8
+
+      - name: Publish net48 (Windows 7 SP1+, needs .NET Framework 4.8)
+        run: dotnet publish src/PSForeverLauncher/PSForeverLauncher.csproj -c Release -f net48 -o out/net48-win7
+
+      - name: Check net48 output
+        shell: pwsh
+        run: |
+          $config = Get-Content out/net48-win7/PSForeverLauncher.exe.config -Raw
+          if ($config -notmatch '\.NETFramework,Version=v4\.8') { throw "exe.config does not declare .NET Framework 4.8:`n$config" }
+          if (Test-Path out/net48-win7/System.Private.CoreLib.dll) { throw "net48 output contains .NET Core runtime files" }
+          Get-ChildItem out/net48-win7 | Format-Table Name, Length
+
+      - name: Smoke launch both builds
+        shell: pwsh
+        run: |
+          foreach ($exe in 'out/net8/PSForeverLauncher.exe', 'out/net48-win7/PSForeverLauncher.exe') {
+            $p = Start-Process -FilePath $exe -PassThru
+            Start-Sleep -Seconds 15
+            if ($p.HasExited) { throw "$exe exited during startup with code $($p.ExitCode)" }
+            Write-Host "$exe still running after 15 s"
+            Stop-Process -Id $p.Id -Force
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PSForeverLauncher-net8-win-x64
+          path: out/net8/
+          if-no-files-found: error
+
+      # Downloads as PSForeverLauncher-net48-win7.zip: unzip the folder anywhere and run PSForeverLauncher.exe.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PSForeverLauncher-net48-win7
+          path: out/net48-win7/
+          if-no-files-found: error

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
+using PSForeverLauncher.Helpers;
 using PSForeverLauncher.Models;
 
 namespace PSForeverLauncher.Services;
@@ -16,7 +17,7 @@ public sealed class ServerQueryService : IServerQueryService, IDisposable
     public event Action<ServerEntry, ServerStatus>? StatusUpdated;
 
     public ServerStatus GetStatus(ServerEntry server) =>
-        _cache.GetValueOrDefault(server.Id, ServerStatus.CreateUnknown());
+        _cache.TryGetValue(server.Id, out var status) ? status : ServerStatus.CreateUnknown();
 
     public async Task QueryServerAsync(ServerEntry server, CancellationToken ct = default)
     {
@@ -26,27 +27,27 @@ public sealed class ServerQueryService : IServerQueryService, IDisposable
             using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             connectCts.CancelAfter(ConnectionTimeout);
 
-            await client.ConnectAsync(server.Host, server.AdminPort, connectCts.Token);
+            await Compat.ConnectAsync(client, server.Host, server.AdminPort, connectCts.Token);
 
             var stream = client.GetStream();
             stream.ReadTimeout = (int)ConnectionTimeout.TotalMilliseconds;
             stream.WriteTimeout = (int)ConnectionTimeout.TotalMilliseconds;
 
             var command = Encoding.UTF8.GetBytes("list_players\n");
-            await stream.WriteAsync(command, ct);
+            await Compat.WriteAsync(stream, command, ct);
 
             var buffer = new byte[8192];
             var responseBuilder = new StringBuilder();
-            var readCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            using var readCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             readCts.CancelAfter(ConnectionTimeout);
 
             try
             {
                 int bytesRead;
-                while ((bytesRead = await stream.ReadAsync(buffer, readCts.Token)) > 0)
+                while ((bytesRead = await Compat.ReadAsync(stream, buffer, readCts.Token)) > 0)
                 {
                     responseBuilder.Append(Encoding.UTF8.GetString(buffer, 0, bytesRead));
-                    if (responseBuilder.ToString().Contains('\n'))
+                    if (responseBuilder.ToString().IndexOf('\n') >= 0)
                         break;
                 }
             }
@@ -118,7 +119,7 @@ public sealed class ServerQueryService : IServerQueryService, IDisposable
 
     public void SetPollInterval(int seconds) => _pollIntervalSeconds = Math.Max(5, seconds);
 
-    private static ServerStatus ParseResponse(string response)
+    internal static ServerStatus ParseResponse(string response)
     {
         if (string.IsNullOrWhiteSpace(response))
             return ServerStatus.CreateOffline("Empty response");

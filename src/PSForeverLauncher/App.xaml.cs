@@ -1,5 +1,6 @@
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
+using PSForeverLauncher.Helpers;
 using PSForeverLauncher.Services;
 using PSForeverLauncher.ViewModels;
 using PSForeverLauncher.Views;
@@ -13,6 +14,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        Compat.EnableTls12();
 
         var services = new ServiceCollection();
         ConfigureServices(services);

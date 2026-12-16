@@ -1,21 +1,50 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <!-- net8.0-windows needs Windows 10+; net48 runs on Windows 7 SP1 and later. -->
+    <TargetFrameworks>net8.0-windows;net48</TargetFrameworks>
+    <!-- Pinned so both targets compile the same C# (net48 would default to C# 7.3). -->
+    <LangVersion>12.0</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <!-- <ApplicationIcon>Assets\icon.ico</ApplicationIcon> -->
-    <PublishSingleFile>true</PublishSingleFile>
-    <SelfContained>true</SelfContained>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <AssemblyName>PSForeverLauncher</AssemblyName>
     <Version>2.0.0</Version>
     <Company>PSForever Community</Company>
     <Product>PSForever Launcher</Product>
   </PropertyGroup>
+
+  <!-- The net8 release is one self-contained exe. Applied only on publish so the
+       framework-dependent build can be referenced by the test project. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0-windows' And '$(_IsPublishing)' == 'true'">
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+  </PropertyGroup>
+
+  <!-- net48: AnyCPU so it runs on 32-bit and 64-bit Windows 7. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net48'">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <!-- System.Text.Json is in the box on net8; on net48 it comes from NuGet. -->
+    <PackageReference Include="System.Text.Json" Version="8.0.5" />
+    <!-- Compile-time polyfills for init, Index/Range and nullable attributes. -->
+    <PackageReference Include="PolySharp" Version="1.15.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PSForeverLauncher.Tests" />
   </ItemGroup>
 </Project>
