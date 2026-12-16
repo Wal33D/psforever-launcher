@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using PSForeverLauncher.Helpers;
 
 namespace PSForeverLauncher.Services;
 
@@ -61,9 +62,9 @@ public sealed class GameLaunchService : IGameLaunchService
     {
         try
         {
-            if (IsRunning)
+            if (IsRunning && _process is { } process)
             {
-                _process?.Kill(entireProcessTree: true);
+                Compat.KillProcessTree(process);
             }
         }
         catch

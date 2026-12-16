@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using PSForeverLauncher.Helpers;
 using PSForeverLauncher.Models;
 
 namespace PSForeverLauncher.Services;
@@ -12,7 +13,7 @@ public sealed class SettingsService : ISettingsService
 
     private static readonly string SettingsPath = Path.Combine(SettingsDir, "settings.json");
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
+    internal static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -26,7 +27,7 @@ public sealed class SettingsService : ISettingsService
         {
             if (File.Exists(SettingsPath))
             {
-                var json = await File.ReadAllTextAsync(SettingsPath);
+                var json = await Compat.ReadAllTextAsync(SettingsPath);
                 Settings = JsonSerializer.Deserialize<LauncherSettings>(json, JsonOptions) ?? new();
             }
         }
@@ -44,7 +45,7 @@ public sealed class SettingsService : ISettingsService
         {
             Directory.CreateDirectory(SettingsDir);
             var json = JsonSerializer.Serialize(Settings, JsonOptions);
-            await File.WriteAllTextAsync(SettingsPath, json);
+            await Compat.WriteAllTextAsync(SettingsPath, json);
         }
         catch
         {
